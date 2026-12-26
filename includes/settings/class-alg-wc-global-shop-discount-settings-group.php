@@ -2,7 +2,7 @@
 /**
  * Global Shop Discount for WooCommerce - Group Section Settings
  *
- * @version 2.3.1
+ * @version 3.0.0
  * @since   1.0.0
  *
  * @author WPFactory
@@ -17,7 +17,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 	/**
 	 * Alg_WC_Global_Shop_Discount_Settings_Group class.
 	 *
-	 * @version 2.3.1
+	 * @version 3.0.0
 	 * @since   1.0.0
 	 */
 	class Alg_WC_Global_Shop_Discount_Settings_Group extends Alg_WC_Global_Shop_Discount_Settings_Section {
@@ -54,6 +54,66 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 			);
 			$this->group_nr = $id;
 			parent::__construct();
+		}
+
+		/**
+		 * Settings section callback.
+		 *
+		 * The number of groups can get lower when the settings are saved.
+		 *
+		 * @version 3.0.0
+		 * @since   3.0.0
+		 *
+		 * @param array $sections Array of existing sections.
+		 *
+		 * @return array
+		 */
+		public function settings_section( $sections ) {
+			return (
+				$this->group_nr <= alg_wc_global_shop_discount()->core->get_total_groups() ?
+				parent::settings_section( $sections ) :
+				$sections
+			);
+		}
+
+		/**
+		 * Get status HTML.
+		 *
+		 * @version 3.0.0
+		 * @since   3.0.0
+		 *
+		 * @param int $group Group number.
+		 *
+		 * @return string
+		 */
+		public static function get_status_html( $group ) {
+			$status = alg_wc_global_shop_discount()->core->get_group_status( $group );
+			return '<span class="alg-wc-gsd-status is-' . esc_attr( $status['type'] ) . '">' . esc_html( $status['text'] ) . '</span>';
+		}
+
+		/**
+		 * Get options for a user field: the saved users only, the rest is found by the search.
+		 *
+		 * @version 3.0.0
+		 * @since   3.0.0
+		 *
+		 * @param string $option Option name.
+		 *
+		 * @return array
+		 */
+		public function get_user_options( $option ) {
+			$options = array();
+			$values  = get_option( $option, array() );
+			foreach ( (array) ( $values[ $this->group_nr ] ?? array() ) as $user_id ) {
+				$user                = get_userdata( $user_id );
+				$options[ $user_id ] = sprintf(
+					/* Translators: %1$s: User name, %2$s: User ID. */
+					__( '%1$s (#%2$s)', 'global-shop-discount-for-woocommerce' ),
+					( $user ? $user->display_name : __( 'User', 'global-shop-discount-for-woocommerce' ) ),
+					$user_id
+				);
+			}
+			return $options;
 		}
 
 		/**
@@ -299,12 +359,10 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 		/**
 		 * Get settings.
 		 *
-		 * @version 2.3.1
+		 * @version 3.0.0
 		 * @since   1.0.0
 		 *
-		 * @todo (dev) AJAX for terms and users selectors.
-		 * @todo (dev) Users: add `' #' . $user_id`?
-		 * @todo (dev) Users: do we need `maybe_add_current_values()`?
+		 * @todo (dev) AJAX for terms selectors.
 		 * @todo (dev) `$i = $this->group_nr;`?
 		 * @todo (desc) Admin title: better desc?
 		 * @todo (desc) `alg_wc_global_shop_discount_dates_incl`: Better desc and notes?
@@ -313,12 +371,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 		public function get_settings() {
 			$i = $this->group_nr;
 
-			// Get users.
-			$users = wp_list_pluck(
-				get_users( array( 'fields' => array( 'ID', 'user_nicename' ) ) ),
-				'user_nicename',
-				'ID'
-			);
+			alg_wc_global_shop_discount()->core->init();
 
 			// Get user roles.
 			global $wp_roles;
@@ -326,16 +379,17 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 				apply_filters( 'editable_roles', $wp_roles->roles ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 				'name'
 			);
+			$user_roles = array_merge(
+				array( 'guest' => __( 'Guest (not logged in)', 'global-shop-discount-for-woocommerce' ) ),
+				$user_roles
+			);
 
 			// Get taxonomies.
 			$all_taxonomies = array_combine(
 				get_object_taxonomies( 'product', 'names' ),
 				wp_list_pluck( get_object_taxonomies( 'product', 'objects' ), 'label' )
 			);
-			$taxonomies     = get_option(
-				'alg_wc_global_shop_discount_taxonomies',
-				array( 'product_cat', 'product_tag' )
-			);
+			$taxonomies     = alg_wc_global_shop_discount()->core->get_taxonomies();
 
 			// Maybe convert and update option value.
 			$this->maybe_convert_and_update_option_value(
@@ -364,6 +418,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 			$settings = array(
 				array(
 					'title' => $this->desc,
+					'desc'  => ( isset( alg_wc_global_shop_discount()->core->groups['enabled'][ $i ] ) ? self::get_status_html( $i ) : '' ),
 					'type'  => 'title',
 					'id'    => "alg_wc_global_shop_discount_general_options_{$i}",
 				),
@@ -371,7 +426,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 					'title'    => __( 'Enabled', 'global-shop-discount-for-woocommerce' ),
 					'desc_tip' => sprintf(
 						/* Translators: %d: Group ID. */
-						__( 'Enabled/disables discount group #%d.', 'global-shop-discount-for-woocommerce' ),
+						__( 'Turns discount group #%d on or off.', 'global-shop-discount-for-woocommerce' ),
 						$i
 					),
 					'desc'     => '<strong>' . __( 'Enable', 'global-shop-discount-for-woocommerce' ) . '</strong>',
@@ -392,7 +447,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 				),
 				array(
 					'title'    => __( 'Type', 'global-shop-discount-for-woocommerce' ),
-					'desc_tip' => __( 'Can be fixed or percent.', 'global-shop-discount-for-woocommerce' ),
+					'desc_tip' => __( 'Percent of the price, or a fixed amount off each product.', 'global-shop-discount-for-woocommerce' ),
 					'id'       => "alg_wc_global_shop_discount_coefficient_type[{$i}]",
 					'default'  => 'percent',
 					'type'     => 'select',
@@ -404,7 +459,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 				),
 				array(
 					'title'             => __( 'Value', 'global-shop-discount-for-woocommerce' ),
-					'desc_tip'          => __( 'Must be negative number.', 'global-shop-discount-for-woocommerce' ),
+					'desc'              => __( 'A number below zero. For 10% off, or 10 off, enter -10.', 'global-shop-discount-for-woocommerce' ),
 					'id'                => "alg_wc_global_shop_discount_coefficient[{$i}]",
 					'default'           => 0,
 					'type'              => 'number',
@@ -420,27 +475,32 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 					'type'    => 'select',
 					'class'   => 'chosen_select',
 					'options' => array(
-						''      => __( 'No rounding', 'global-shop-discount-for-woocommerce' ),
-						'round' => __( 'Round', 'global-shop-discount-for-woocommerce' ),
-						'ceil'  => __( 'Round up', 'global-shop-discount-for-woocommerce' ),
-						'floor' => __( 'Round down', 'global-shop-discount-for-woocommerce' ),
+						''         => __( 'No rounding', 'global-shop-discount-for-woocommerce' ),
+						'decimals' => __( 'Round to the decimals of the shop', 'global-shop-discount-for-woocommerce' ),
+						'round'    => __( 'Round to a whole number', 'global-shop-discount-for-woocommerce' ),
+						'ceil'     => __( 'Round up to a whole number', 'global-shop-discount-for-woocommerce' ),
+						'floor'    => __( 'Round down to a whole number', 'global-shop-discount-for-woocommerce' ),
 					),
 				),
 				array(
-					'title'    => __( 'Date(s)', 'global-shop-discount-for-woocommerce' ),
-					'desc'     => $this->get_date_format_and_examples_desc(),
-					'desc_tip' => (
-						__( 'Set active date(s) for the current discount group.', 'global-shop-discount-for-woocommerce' ) . ' ' .
-						__( 'Ignored if empty.', 'global-shop-discount-for-woocommerce' ) . '<br><br>' .
+					'title'       => __( 'Date(s)', 'global-shop-discount-for-woocommerce' ),
+					'desc'        => (
 						sprintf(
 							/* Translators: %s: Date. */
-							__( 'Current date: %s', 'global-shop-discount-for-woocommerce' ),
-							'<br>' . date( 'd.m.Y H:i:s', current_time( 'timestamp' ) ) // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date, WordPress.DateTime.CurrentTimeTimestamp.Requested
-						)
+							__( 'Time in your shop now: %s', 'global-shop-discount-for-woocommerce' ),
+							'<strong>' . date_i18n( 'd.m.Y H:i', alg_wc_global_shop_discount()->core->get_current_time() ) . '</strong>'
+						) .
+						$this->get_date_format_and_examples_desc()
 					),
-					'id'       => "alg_wc_global_shop_discount_dates_incl[{$i}]",
-					'default'  => '',
-					'type'     => 'text',
+					'desc_tip'    => __( 'When the discount runs. Leave empty to run it all the time.', 'global-shop-discount-for-woocommerce' ),
+					'placeholder' => sprintf(
+						/* Translators: %s: Example of a date range. */
+						__( 'For example: %s', 'global-shop-discount-for-woocommerce' ),
+						date_i18n( 'd.m.Y', alg_wc_global_shop_discount()->core->get_current_time() ) . ' 00:00 - ' . date_i18n( 'd.m.Y', alg_wc_global_shop_discount()->core->get_current_time() + WEEK_IN_SECONDS ) . ' 23:59'
+					),
+					'id'          => "alg_wc_global_shop_discount_dates_incl[{$i}]",
+					'default'     => '',
+					'type'        => 'text',
 				),
 				array(
 					'title'    => __( 'Product scope', 'global-shop-discount-for-woocommerce' ),
@@ -516,22 +576,24 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 							'id'    => "alg_wc_global_shop_discount_{$taxonomy}_options_{$i}",
 						),
 						array(
-							'title'    => __( 'Include', 'global-shop-discount-for-woocommerce' ),
-							'desc_tip' => __( 'Set this field to apply discount to selected products only. Leave blank to apply to all products.', 'global-shop-discount-for-woocommerce' ),
-							'id'       => "alg_wc_global_shop_discount_{$id}_incl[{$i}]",
-							'type'     => 'multiselect',
-							'default'  => array(),
-							'class'    => 'chosen_select',
-							'options'  => $this->maybe_add_current_values( $terms, "alg_wc_global_shop_discount_{$id}_incl", __( 'Term', 'global-shop-discount-for-woocommerce' ) ),
+							'title'             => __( 'Include', 'global-shop-discount-for-woocommerce' ),
+							'desc_tip'          => __( 'Only products in the selected ones get the discount. Leave blank for all products.', 'global-shop-discount-for-woocommerce' ),
+							'id'                => "alg_wc_global_shop_discount_{$id}_incl[{$i}]",
+							'type'              => 'multiselect',
+							'default'           => array(),
+							'class'             => 'chosen_select',
+							'options'           => $this->maybe_add_current_values( $terms, "alg_wc_global_shop_discount_{$id}_incl", __( 'Term', 'global-shop-discount-for-woocommerce' ) ),
+							'custom_attributes' => array( 'data-placeholder' => esc_attr__( 'All', 'global-shop-discount-for-woocommerce' ) ),
 						),
 						array(
-							'title'    => __( 'Exclude', 'global-shop-discount-for-woocommerce' ),
-							'desc_tip' => __( 'Set this field to NOT apply discount to selected products. Leave blank to apply to all products.', 'global-shop-discount-for-woocommerce' ),
-							'id'       => "alg_wc_global_shop_discount_{$id}_excl[{$i}]",
-							'type'     => 'multiselect',
-							'default'  => array(),
-							'class'    => 'chosen_select',
-							'options'  => $this->maybe_add_current_values( $terms, "alg_wc_global_shop_discount_{$id}_excl", __( 'Term', 'global-shop-discount-for-woocommerce' ) ),
+							'title'             => __( 'Exclude', 'global-shop-discount-for-woocommerce' ),
+							'desc_tip'          => __( 'Products in the selected ones do not get the discount.', 'global-shop-discount-for-woocommerce' ),
+							'id'                => "alg_wc_global_shop_discount_{$id}_excl[{$i}]",
+							'type'              => 'multiselect',
+							'default'           => array(),
+							'class'             => 'chosen_select',
+							'options'           => $this->maybe_add_current_values( $terms, "alg_wc_global_shop_discount_{$id}_excl", __( 'Term', 'global-shop-discount-for-woocommerce' ) ),
+							'custom_attributes' => array( 'data-placeholder' => esc_attr__( 'None', 'global-shop-discount-for-woocommerce' ) ),
 						),
 						array(
 							'type' => 'sectionend',
@@ -551,22 +613,24 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 						'id'    => "alg_wc_global_shop_discount_users_options_{$i}",
 					),
 					array(
-						'title'    => __( 'Include', 'global-shop-discount-for-woocommerce' ),
-						'desc_tip' => __( 'Set this field to apply discount to selected users only. Leave blank to apply to all users.', 'global-shop-discount-for-woocommerce' ),
-						'id'       => "alg_wc_global_shop_discount_users_incl[{$i}]",
-						'type'     => 'multiselect',
-						'default'  => array(),
-						'class'    => 'chosen_select',
-						'options'  => $this->maybe_add_current_values( $users, 'alg_wc_global_shop_discount_users_incl', __( 'User', 'global-shop-discount-for-woocommerce' ) ),
+						'title'             => __( 'Include', 'global-shop-discount-for-woocommerce' ),
+						'desc_tip'          => __( 'Set this field to apply discount to selected users only. Leave blank to apply to all users.', 'global-shop-discount-for-woocommerce' ),
+						'id'                => "alg_wc_global_shop_discount_users_incl[{$i}]",
+						'type'              => 'multiselect',
+						'default'           => array(),
+						'class'             => 'wc-customer-search',
+						'options'           => $this->get_user_options( 'alg_wc_global_shop_discount_users_incl' ),
+						'custom_attributes' => array( 'data-placeholder' => esc_attr__( 'Search for a customer&hellip;', 'global-shop-discount-for-woocommerce' ) ),
 					),
 					array(
-						'title'    => __( 'Exclude', 'global-shop-discount-for-woocommerce' ),
-						'desc_tip' => __( 'Set this field to NOT apply discount to selected users. Leave blank to apply to all users.', 'global-shop-discount-for-woocommerce' ),
-						'id'       => "alg_wc_global_shop_discount_users_excl[{$i}]",
-						'type'     => 'multiselect',
-						'default'  => array(),
-						'class'    => 'chosen_select',
-						'options'  => $this->maybe_add_current_values( $users, 'alg_wc_global_shop_discount_users_excl', __( 'User', 'global-shop-discount-for-woocommerce' ) ),
+						'title'             => __( 'Exclude', 'global-shop-discount-for-woocommerce' ),
+						'desc_tip'          => __( 'Set this field to NOT apply discount to selected users. Leave blank to apply to all users.', 'global-shop-discount-for-woocommerce' ),
+						'id'                => "alg_wc_global_shop_discount_users_excl[{$i}]",
+						'type'              => 'multiselect',
+						'default'           => array(),
+						'class'             => 'wc-customer-search',
+						'options'           => $this->get_user_options( 'alg_wc_global_shop_discount_users_excl' ),
+						'custom_attributes' => array( 'data-placeholder' => esc_attr__( 'Search for a customer&hellip;', 'global-shop-discount-for-woocommerce' ) ),
 					),
 					array(
 						'type' => 'sectionend',
@@ -585,22 +649,24 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 						'id'    => "alg_wc_global_shop_discount_user_roles_options_{$i}",
 					),
 					array(
-						'title'    => __( 'Include', 'global-shop-discount-for-woocommerce' ),
-						'desc_tip' => __( 'Set this field to apply discount to selected user roles only. Leave blank to apply to all user roles.', 'global-shop-discount-for-woocommerce' ),
-						'id'       => "alg_wc_global_shop_discount_user_roles_incl[{$i}]",
-						'type'     => 'multiselect',
-						'default'  => array(),
-						'class'    => 'chosen_select',
-						'options'  => $this->maybe_add_current_values( $user_roles, 'alg_wc_global_shop_discount_user_roles_incl' ),
+						'title'             => __( 'Include', 'global-shop-discount-for-woocommerce' ),
+						'desc_tip'          => __( 'Set this field to apply discount to selected user roles only. Leave blank to apply to all user roles.', 'global-shop-discount-for-woocommerce' ),
+						'id'                => "alg_wc_global_shop_discount_user_roles_incl[{$i}]",
+						'type'              => 'multiselect',
+						'default'           => array(),
+						'class'             => 'chosen_select',
+						'options'           => $this->maybe_add_current_values( $user_roles, 'alg_wc_global_shop_discount_user_roles_incl' ),
+						'custom_attributes' => array( 'data-placeholder' => esc_attr__( 'All', 'global-shop-discount-for-woocommerce' ) ),
 					),
 					array(
-						'title'    => __( 'Exclude', 'global-shop-discount-for-woocommerce' ),
-						'desc_tip' => __( 'Set this field to NOT apply discount to selected user roles. Leave blank to apply to all user roles.', 'global-shop-discount-for-woocommerce' ),
-						'id'       => "alg_wc_global_shop_discount_user_roles_excl[{$i}]",
-						'type'     => 'multiselect',
-						'default'  => array(),
-						'class'    => 'chosen_select',
-						'options'  => $this->maybe_add_current_values( $user_roles, 'alg_wc_global_shop_discount_user_roles_excl' ),
+						'title'             => __( 'Exclude', 'global-shop-discount-for-woocommerce' ),
+						'desc_tip'          => __( 'Set this field to NOT apply discount to selected user roles. Leave blank to apply to all user roles.', 'global-shop-discount-for-woocommerce' ),
+						'id'                => "alg_wc_global_shop_discount_user_roles_excl[{$i}]",
+						'type'              => 'multiselect',
+						'default'           => array(),
+						'class'             => 'chosen_select',
+						'options'           => $this->maybe_add_current_values( $user_roles, 'alg_wc_global_shop_discount_user_roles_excl' ),
+						'custom_attributes' => array( 'data-placeholder' => esc_attr__( 'None', 'global-shop-discount-for-woocommerce' ) ),
 					),
 					array(
 						'type' => 'sectionend',
@@ -609,7 +675,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Group' ) ) :
 				)
 			);
 
-			return $settings;
+			return apply_filters( 'alg_wc_global_shop_discount_group_settings', $settings, $i );
 		}
 	}
 

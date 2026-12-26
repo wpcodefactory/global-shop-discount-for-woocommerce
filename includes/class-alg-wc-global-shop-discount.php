@@ -43,6 +43,16 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount' ) ) :
 		public $core;
 
 		/**
+		 * AI.
+		 *
+		 * @version 3.0.0
+		 * @since   3.0.0
+		 *
+		 * @var Alg_WC_Global_Shop_Discount_AI
+		 */
+		public $ai;
+
+		/**
 		 * Single instance of the class.
 		 *
 		 * @version 2.3.0
@@ -85,10 +95,8 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount' ) ) :
 				return;
 			}
 
-			// Load libs.
-			if ( is_admin() ) {
-				require_once plugin_dir_path( ALG_WC_GLOBAL_SHOP_DISCOUNT_FILE ) . 'vendor/autoload.php';
-			}
+			// Load libs. AI Credits also answers REST requests.
+			require_once plugin_dir_path( ALG_WC_GLOBAL_SHOP_DISCOUNT_FILE ) . 'vendor/autoload.php';
 
 			// Declare compatibility with custom order tables for WooCommerce.
 			add_action( 'before_woocommerce_init', array( $this, 'wc_declare_compatibility' ) );
@@ -108,9 +116,9 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount' ) ) :
 		}
 
 		/**
-		 * Declare compatibility with custom order tables for WooCommerce.
+		 * Declare compatibility with custom order tables, and with the cart and checkout blocks.
 		 *
-		 * @version 1.9.1
+		 * @version 3.0.0
 		 * @since   1.9.1
 		 *
 		 * @see https://developer.woocommerce.com/docs/features/high-performance-order-storage/recipe-book/
@@ -123,11 +131,9 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount' ) ) :
 					array( ALG_WC_GLOBAL_SHOP_DISCOUNT_FILE )
 				);
 				foreach ( $files as $file ) {
-					\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
-						'custom_order_tables',
-						$file,
-						true
-					);
+					foreach ( array( 'custom_order_tables', 'cart_checkout_blocks' ) as $feature ) {
+						\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( $feature, $file, true );
+					}
 				}
 			}
 		}
@@ -144,6 +150,12 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount' ) ) :
 
 			// Core.
 			$this->core = require_once plugin_dir_path( __FILE__ ) . 'class-alg-wc-global-shop-discount-core.php';
+
+			// AI.
+			$this->ai = require_once plugin_dir_path( __FILE__ ) . 'class-alg-wc-global-shop-discount-ai.php';
+			if ( is_admin() ) {
+				require_once plugin_dir_path( __FILE__ ) . 'class-alg-wc-global-shop-discount-ai-sale.php';
+			}
 		}
 
 		/**

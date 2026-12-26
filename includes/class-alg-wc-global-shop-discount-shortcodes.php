@@ -2,7 +2,7 @@
 /**
  * Global Shop Discount for WooCommerce - Shortcodes Class
  *
- * @version 2.3.2
+ * @version 3.0.0
  * @since   1.7.0
  *
  * @author WPFactory
@@ -17,7 +17,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Shortcodes' ) ) :
 	/**
 	 * Alg_WC_Global_Shop_Discount_Shortcodes class.
 	 *
-	 * @version 2.3.2
+	 * @version 3.0.0
 	 * @since   1.7.0
 	 */
 	class Alg_WC_Global_Shop_Discount_Shortcodes {
@@ -35,7 +35,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Shortcodes' ) ) :
 		/**
 		 * `[alg_wc_gsd_products]` shortcode.
 		 *
-		 * @version 2.3.2
+		 * @version 3.0.0
 		 * @since   1.5.1
 		 *
 		 * @param array $atts Shortcode attributes.
@@ -46,6 +46,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Shortcodes' ) ) :
 		 * @todo (dev) Use `wc_get_products()`.
 		 */
 		public function products_shortcode( $atts ) {
+			$atts                = ( is_array( $atts ) ? $atts : array() );
 			$product_ids_on_sale = false;
 
 			$do_use_transient = (
@@ -53,9 +54,14 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Shortcodes' ) ) :
 				filter_var( $atts['use_transient'], FILTER_VALIDATE_BOOLEAN )
 			);
 
-			// Try cache.
+			// Try cache. Visitors with different discounts have their own lists.
+			$core      = alg_wc_global_shop_discount()->core;
+			$transient = (
+				'alg_wc_gsd_products_onsale' .
+				( $core->is_visitor_or_time_dependent() ? '_' . md5( wp_json_encode( $core->get_active_groups_settings() ) ) : '' )
+			);
 			if ( $do_use_transient ) {
-				$product_ids_on_sale = get_transient( 'alg_wc_gsd_products_onsale' );
+				$product_ids_on_sale = get_transient( $transient );
 			}
 
 			// Get on-sale products.
@@ -100,7 +106,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Shortcodes' ) ) :
 				// Save cache.
 				if ( $do_use_transient ) {
 					set_transient(
-						'alg_wc_gsd_products_onsale',
+						$transient,
 						$product_ids_on_sale,
 						DAY_IN_SECONDS
 					);
@@ -130,7 +136,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Shortcodes' ) ) :
 			$result = (
 				! empty( $product_ids_on_sale ) ?
 				do_shortcode( '[products' . $_atts . ' ids="' . implode( ',', array_map( 'absint', $product_ids_on_sale ) ) . '"]' ) :
-				( $atts['on_empty'] ? $atts['on_empty'] : '' )
+				( ! empty( $atts['on_empty'] ) ? $atts['on_empty'] : '' )
 			);
 			return wp_kses(
 				$result,
@@ -141,7 +147,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Shortcodes' ) ) :
 		/**
 		 * Get allowed HTML for `wp_kses()`.
 		 *
-		 * @version 2.3.1
+		 * @version 3.0.0
 		 * @since   2.3.1
 		 *
 		 * @return array
@@ -155,6 +161,30 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Shortcodes' ) ) :
 
 			$allowed_html['img']['srcset'] = true;
 			$allowed_html['img']['sizes']  = true;
+
+			$allowed_html['img']['decoding']      = true;
+			$allowed_html['img']['fetchpriority'] = true;
+
+			// Sorting and "Add to cart" forms, icons of the theme.
+			$allowed_html['form']   = array(
+				'action' => true,
+				'method' => true,
+			);
+			$allowed_html['select'] = array( 'name' => true );
+			$allowed_html['option'] = array(
+				'value'    => true,
+				'selected' => true,
+			);
+			$allowed_html['input']  = array_fill_keys( array( 'type', 'name', 'value', 'min', 'max', 'step', 'size', 'placeholder', 'inputmode', 'autocomplete' ), true );
+			$allowed_html['svg']    = array_fill_keys( array( 'xmlns', 'width', 'height', 'viewbox', 'fill', 'stroke', 'focusable' ), true );
+			$allowed_html['path']   = array_fill_keys( array( 'd', 'fill', 'stroke', 'stroke-width', 'fill-rule', 'clip-rule' ), true );
+			$allowed_html['use']    = array_fill_keys( array( 'href', 'xlink:href' ), true );
+			foreach ( array( 'form', 'select', 'option', 'input', 'svg' ) as $tag ) {
+				$allowed_html[ $tag ] = array_merge(
+					$allowed_html[ $tag ],
+					array_fill_keys( array( 'id', 'class', 'style', 'title', 'role', 'aria-*', 'data-*' ), true )
+				);
+			}
 
 			return $allowed_html;
 		}

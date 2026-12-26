@@ -2,7 +2,7 @@
 /**
  * Global Shop Discount for WooCommerce - Tools Section Settings
  *
- * @version 2.0.0
+ * @version 3.0.0
  * @since   1.9.0
  *
  * @author WPFactory
@@ -17,7 +17,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Tools' ) ) :
 	/**
 	 * Alg_WC_Global_Shop_Discount_Settings_Tools class.
 	 *
-	 * @version 2.0.0
+	 * @version 3.0.0
 	 * @since   1.9.0
 	 */
 	class Alg_WC_Global_Shop_Discount_Settings_Tools extends Alg_WC_Global_Shop_Discount_Settings_Section {
@@ -37,7 +37,7 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Tools' ) ) :
 		/**
 		 * Get settings.
 		 *
-		 * @version 2.0.0
+		 * @version 3.0.0
 		 * @since   1.9.0
 		 *
 		 * @return array Array of settings.
@@ -76,8 +76,8 @@ if ( ! class_exists( 'Alg_WC_Global_Shop_Discount_Settings_Tools' ) ) :
 				array(
 					'title'    => __( 'Save prices in DB for all products', 'global-shop-discount-for-woocommerce' ),
 					'desc_tip' => (
-						__( 'The tool will apply and save plugin\'s prices for all products in DB.', 'global-shop-discount-for-woocommerce' ) . ' ' .
-						__( 'You\'ll probably want to disable all plugin\'s discounts after running this tool.', 'global-shop-discount-for-woocommerce' )
+						__( 'Saves the discounted prices as the sale prices of all products and variations.', 'global-shop-discount-for-woocommerce' ) . ' ' .
+						__( 'Turn the plugin off after this, or customers get the discount twice.', 'global-shop-discount-for-woocommerce' )
 					),
 					'desc'     => $icon . ' ' . __( 'Save', 'global-shop-discount-for-woocommerce' ),
 					'id'       => 'alg_wc_global_shop_discount_tool_save_all_products',

@@ -2,8 +2,8 @@
 Contributors: wpcodefactory, anbinder, karzin, omardabbas
 Tags: woocommerce, discount, global shop discount, ecommerce
 Requires at least: 4.8
-Tested up to: 7.1
-Stable tag: 2.3.3
+Tested up to: 7.2
+Stable tag: 3.0.0
 License: GNU General Public License v3.0
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -24,7 +24,18 @@ Add global shop discount to all WooCommerce products. Beautifully.
 * Include/exclude **custom product taxonomies**, e.g., **product brands**.
 * Include/exclude **users**.
 * Include/exclude **user roles**.
+* **Set up a sale with AI** (optional): describe it in one sentence, for example "20% off hoodies this weekend", check the fields and save.
 * And more...
+
+### External services ###
+
+This plugin can connect to **WPFactory AI** (https://ai.wpfactory.com), a service run by WPFactory, to turn a description of a sale into settings. It is optional. Nothing is sent until a site administrator connects the site on WPFactory > AI Credits and somebody clicks an AI button.
+
+* When you connect: the site address and the email address you enter.
+* When you click "Set up with AI": your description, the time, currency and language of the shop, the settings of that discount group (with the names of selected products), the names of up to 150 categories and 150 tags (and of other product taxonomies that you turned on), and the names of your user roles.
+* No customer or order data is sent.
+
+WPFactory AI passes the text to Anthropic, its AI provider, to produce the answer. It keeps only numbers about each request, never its content. Terms: https://wpfactory.com/terms-conditions/#wpfactory-ai and privacy policy: https://wpfactory.com/privacy-policy/#wpfactory-ai
 
 ### &#8505; More ###
 
@@ -46,6 +57,34 @@ Add global shop discount to all WooCommerce products. Beautifully.
 1. Discount settings.
 
 == Changelog ==
+
+= 3.0.0 - 26/12/2026 =
+* Fix - Quick edit and bulk edit no longer save the discounted price as the sale price.
+* Fix - Fatal error when "Total groups" is empty fixed.
+* Fix - Variable products - Price range with user, user role and date discounts fixed.
+* Fix - Discount groups are no longer mixed up when "Total groups" is lowered.
+* Fix - Tools - "Save prices in DB for all products" now saves the prices of variations.
+* Fix - `[alg_wc_gsd_products]` shortcode - Sorting form is shown with `paginate`. Notice with no `on_empty` attribute fixed.
+* Fix - "Settings saved" message is shown in the "General" section.
+* Dev - Fewer cached copies of variation prices.
+* Dev - Users are now found by search, for stores with many customers.
+* Feature - Status of each discount group: running, planned, ended, or a warning about the dates.
+* Feature - General - "On-sale lists", "Subcategories", "Exact sale dates" and "Original prices in the REST API" options added (disabled by default).
+* Feature - Rounding - "Round to the decimals of the shop" added.
+* Feature - User roles - "Guest (not logged in)" added.
+* Feature - Set up a sale with AI: describe it in one sentence, check the fields and save (uses AI credits). In Pro it also writes the badge, the message and the price limits.
+* Feature - Pro - Sale badge with the percentage or your own text.
+* Feature - Pro - Sale banner for the whole shop: text, image, colors, button and countdown with a live preview, or your own HTML and CSS.
+* Feature - Pro - Create the sale banner with AI: describe it in one sentence (uses AI credits).
+* Feature - Pro - Sale message and countdown on the product page and in the shop.
+* Feature - Pro - Price endings (.99, .95, .90).
+* Feature - Pro - Price limits: regular price from and to, and lowest price.
+* Feature - Pro - Coupons on discounted products: never or always allow them.
+* Dev - Admin settings restyled. All settings are in the same place.
+* Dev - Cart and Checkout blocks compatibility declared.
+* Dev - WPFactory Cross-Selling - Library updated (to v1.2.4).
+* Dev - WPFactory Key Manager - Library updated (to v1.1.2).
+* Tested up to: 7.2.
 
 = 2.3.3 - 23/11/2026 =
 * WC tested up to: 11.3.
@@ -152,7 +191,7 @@ Add global shop discount to all WooCommerce products. Beautifully.
 * Dev - Developers - `alg_wc_gsd_is_discount_product()` function added.
 
 = 1.9.1 - 18/08/2023 =
-* Dev – "High-Performance Order Storage (HPOS)" compatibility declared.
+* Dev - "High-Performance Order Storage (HPOS)" compatibility declared.
 * WC tested up to: 8.0.
 * Tested up to: 6.3.
 
